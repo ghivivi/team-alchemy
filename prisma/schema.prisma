@@ -1,0 +1,45 @@
+// Team Alchemy — Prisma schema
+//
+// Provider: Azure SQL Server (Serverless Free tier).
+// Nota: SQL Server non ha un tipo Json nativo in Prisma — rawData e breakdown
+// sono salvati come NVARCHAR(MAX) e serializzati/deserializzati a livello
+// applicativo (vedi src/lib/db/measurements.ts).
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlserver"
+  url      = env("DATABASE_URL")
+}
+
+// Nota: il provider SQL Server di Prisma non supporta `enum`. Il valore di
+// `component` è un'unione di stringhe ('SOUL' | 'TEAM' | 'MANAGER') definita
+// in TypeScript (vedi src/lib/scoring/types.ts → ScoreComponent) e validata
+// a livello applicativo prima della scrittura.
+
+model Team {
+  id           String        @id @default(cuid())
+  name         String        @db.NVarChar(200)
+  ownerUserId  String        @db.NVarChar(200)
+  createdAt    DateTime      @default(now())
+  measurements Measurement[]
+
+  @@index([ownerUserId])
+}
+
+model Measurement {
+  id              String   @id @default(cuid())
+  teamId          String
+  team            Team     @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  component       String   @db.NVarChar(20)
+  takenAt         DateTime @default(now())
+  createdByUserId String   @db.NVarChar(200)
+  rawData         String   @db.NVarChar(Max)
+  score           Decimal? @db.Decimal(6, 2)
+  breakdown       String   @db.NVarChar(Max)
+  scoringVersion  String   @db.NVarChar(50)
+
+  @@index([teamId, component, takenAt])
+}
